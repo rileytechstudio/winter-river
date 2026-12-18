@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Winter River — STEM Bridge Challenge</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #071b2b;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      cursor: pointer;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Discreet auto-hiding controls for video table */
+    #hud {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(12px);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(10, 28, 46, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(180, 230, 255, 0.22);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+      z-index: 20;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: calc(100vw - 24px);
+    }
+
+    #hud.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+      pointer-events: auto;
+    }
+
+    .hud-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      color: #eaf7ff;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.2s ease, transform 0.12s ease, border-color 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .hud-btn:hover {
+      background: rgba(120, 210, 255, 0.24);
+      border-color: rgba(160, 230, 255, 0.45);
+    }
+
+    .hud-btn:active {
+      transform: scale(0.95);
+    }
+
+    .hud-btn.active {
+      background: rgba(76, 195, 217, 0.35);
+      border-color: rgba(130, 235, 255, 0.65);
+      color: #ffffff;
+    }
+
+    .hud-sep {
+      width: 1px;
+      height: 20px;
+      background: rgba(255, 255, 255, 0.16);
+      margin: 0 2px;
+    }
+
+    #toast {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(10, 28, 46, 0.68);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(180, 230, 255, 0.2);
+      color: #dff4ff;
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.2px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.6s ease;
+      z-index: 15;
+      white-space: nowrap;
+    }
+
+    #toast.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div id="toast">Click or tap the river for ripples • Move pointer for controls</div>
+
+  <div id="hud" role="toolbar" aria-label="Winter River Controls">
+    <button class="hud-btn" id="btn-narwhal" title="Summon Narwhal (N)">🐳 Narwhal</button>
+    <button class="hud-btn" id="btn-penguin" title="Summon Penguin (P)">🐧 Penguin</button>
+    <div class="hud-sep"></div>
+    <button class="hud-btn" id="btn-flow" title="Change River Speed">🌊 Flow: Normal</button>
+    <button class="hud-btn" id="btn-width" title="Adjust River Gap Width">↔️ Gap: Medium</button>
+    <div class="hud-sep"></div>
+    <button class="hud-btn" id="btn-sound" title="Toggle Ambient River Sound">🔇 Sound</button>
+    <button class="hud-btn" id="btn-fullscreen" title="Toggle Fullscreen (F)">⛶ Fullscreen</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+
+    // =========================================================================
+    // Scene, Camera & Renderer Setup
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b2236);
+    scene.fog = new THREE.FogExp2(0x0d2840, 0.012);
+
+    const camera = new THREE.PerspectiveCamera(
+      42,
+      window.innerWidth / window.innerHeight,
+      0.5,
+      140
+    );
+    // High-angle video-table view with subtle 3D depth tilt
+    camera.position.set(0, 27, 6.2);
+    camera.lookAt(0, 0, 0.4);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance'
+    });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    container.appendChild(renderer.domElement);
+
+    // =========================================================================
+    // Lighting (Crisp Winter Moonlight + Warm Santa/Robot Camp Accents)
+    // =========================================================================
+    const hemiLight = new THREE.HemisphereLight(0xcbeeff, 0x163854, 1.05);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xe8f6ff, 1.55);
+    dirLight.position.set(-14, 28, 10);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    dirLight.shadow.camera.near = 5;
+    dirLight.shadow.camera.far = 70;
+    const d = 24;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    dirLight.shadow.bias = -0.0005;
+    scene.add(dirLight);
+
+    // Subtle cool rim light from opposite side
+    const rimLight = new THREE.DirectionalLight(0x6bd4ff, 0.55);
+    rimLight.position.set(16, 12, -12);
+    scene.add(rimLight);
+
+    // =========================================================================
+    // State & Configuration
+    // =========================================================================
+    const FLOW_MODES = [
+      { label: 'Calm', speed: 1.4 },
+      { label: 'Normal', speed: 2.6 },
+      { label: 'Rapids', speed: 4.4 }
+    ];
+    let flowIdx = 1;
+
+    const WIDTH_MODES = [
+      { label: 'Narrow', halfWidth: 5.2 },
+      { label: 'Medium', halfWidth: 7.4 },
+      { label: 'Wide', halfWidth: 9.8 }
+    ];
+    let widthIdx = 1;
+    let currentHalfWidth = WIDTH_MODES[widthIdx].halfWidth;
+    let targetHalfWidth = currentHalfWidth;
+
+    const RIVER_LENGTH = 44; // Z from -22 to +22
+
+    // =========================================================================
+    // Custom Flowing Winter Water Shader
+    // =========================================================================
+    const MAX_RIPPLES = 8;
+    const rippleData = Array.from({ length: MAX_RIPPLES }, () => new THREE.Vector4(0, 0, -100, 0));
+    let rippleCursor = 0;
+
+    const waterUniforms = {
+      uTime: { value: 0 },
+      uFlowOffset: { value: 0 },
+      uHalfWidth: { value: currentHalfWidth },
+      uPlaneWidth: { value: 46.0 },
+      uPlaneLength: { value: RIVER_LENGTH },
+      uRipples: { value: rippleData }
+    };
+
+    const waterMaterial = new THREE.ShaderMaterial({
+      uniforms: waterUniforms,
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        uniform float uTime;
+        uniform float uFlowOffset;
+
+        void main() {
+          vUv = uv;
+          vec4 worldPos = modelMatrix * vec4(position, 1.0);
+
+          // Gentle surface undulation
+          float wave1 = sin(worldPos.x * 0.7 + worldPos.z * 0.45 - uFlowOffset * 1.1) * 0.06;
+          float wave2 = cos(worldPos.x * 1.3 - worldPos.z * 0.8 - uFlowOffset * 1.7) * 0.035;
+          worldPos.y += wave1 + wave2;
+
+          vWorldPos = worldPos.xyz;
+          gl_Position = projectionMatrix * viewMatrix * worldPos;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        uniform float uTime;
+        uniform float uFlowOffset;
+        uniform float uHalfWidth;
+        uniform float uPlaneWidth;
+        uniform float uPlaneLength;
+        uniform vec4 uRipples[${MAX_RIPPLES}];
+
+        // Simple 2D hash & value noise
+        float hash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        }
+
+        float noise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
+            mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+
+        float fbm(vec2 p) {
+          float v = 0.0;
+          float a = 0.5;
+          for (int i = 0; i < 4; i++) {
+            v += a * noise(p);
+            p *= 2.05;
+            a *= 0.5;
+          }
+          return v;
+        }
+
+        void main() {
+          vec2 p = vWorldPos.xz;
+
+          // Current flows toward +Z (top to bottom)
+          vec2 flowUv1 = vec2(p.x * 0.24, p.y * 0.16 - uFlowOffset * 0.34);
+          vec2 flowUv2 = vec2(p.x * 0.42 + 3.1, p.y * 0.28 - uFlowOffset * 0.52);
+
+          float n1 = fbm(flowUv1);
+          float n2 = fbm(flowUv2 + vec2(n1 * 0.6, 0.0));
+          float combined = n1 * 0.55 + n2 * 0.45;
+
+          // Depth gradient: deeper in middle, icy cyan near banks
+          float distFromCenter = abs(p.x);
+          float bankProximity = clamp(distFromCenter / max(uHalfWidth, 0.1), 0.0, 1.25);
+
+          vec3 deepWater = vec3(0.04, 0.21, 0.35);
+          vec3 midWater = vec3(0.09, 0.42, 0.58);
+          vec3 shallowWater = vec3(0.28, 0.72, 0.84);
+
+          vec3 col = mix(deepWater, midWater, smoothstep(0.0, 0.65, combined));
+          col = mix(col, shallowWater, smoothstep(0.55, 1.02, bankProximity) * 0.75);
+
+          // Flowing current streaks
+          float streaks = smoothstep(0.62, 0.82, n2);
+          col += vec3(0.18, 0.36, 0.44) * streaks * 0.55;
+
+          // Crisp winter sunlight sparkles
+          float sparkleNoise = noise(vec2(p.x * 2.8, p.y * 2.2 - uFlowOffset * 0.9) + uTime * 0.45);
+          float sparkle = smoothstep(0.84, 0.96, sparkleNoise) * smoothstep(0.5, 0.85, combined);
+          col += vec3(0.85, 0.97, 1.0) * sparkle * 0.65;
+
+          // Shoreline icy foam
+          float edgeDist = abs(distFromCenter - uHalfWidth);
+          float foamNoise = noise(vec2(p.x * 1.8, p.y * 1.5 - uFlowOffset * 0.4));
+          float shoreFoam = smoothstep(0.75, 0.0, edgeDist + foamNoise * 0.35);
+          col = mix(col, vec3(0.86, 0.96, 1.0), shoreFoam * 0.65);
+
+          // Interactive click/tap ripples
+          float rippleSum = 0.0;
+          for (int i = 0; i < ${MAX_RIPPLES}; i++) {
+            vec4 r = uRipples[i];
+            float age = uTime - r.z;
+            if (age > 0.0 && age < 2.4 && r.w > 0.0) {
+              // Ripple drifts slightly downstream with current
+              vec2 rPos = vec2(r.x, r.y + age * 0.9);
+              float d = length(p - rPos);
+              float radius = age * 3.2;
+              float ring = exp(-pow((d - radius) * 2.6, 2.0));
+              float fade = (1.0 - age / 2.4) * r.w;
+              rippleSum += ring * fade;
+            }
+          }
+          col += vec3(0.75, 0.95, 1.0) * clamp(rippleSum, 0.0, 1.0) * 0.75;
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+
+    const waterGeo = new THREE.PlaneGeometry(46, RIVER_LENGTH, 64, 64);
+    waterGeo.rotateX(-Math.PI / 2);
+    const waterMesh = new THREE.Mesh(waterGeo, waterMaterial);
+    waterMesh.position.y = 0;
+    scene.add(waterMesh);
+
+    function spawnRipple(x, z, strength = 1.0) {
+      rippleData[rippleCursor].set(x, z, clock.getElapsedTime(), strength);
+      rippleCursor = (rippleCursor + 1) % MAX_RIPPLES;
+    }
+
+    // =========================================================================
+    // Snowy Riverbanks (Left = Robot Start, Right = Santa Goal)
+    // =========================================================================
+    function createSnowBank(side) {
+      // side: -1 for left, +1 for right
+      const group = new THREE.Group();
+
+      const bankWidth = 18;
+      const bankGeo = new THREE.PlaneGeometry(bankWidth, RIVER_LENGTH + 6, 28, 48);
+      bankGeo.rotateX(-Math.PI / 2);
+
+      const pos = bankGeo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const lx = pos.getX(i); // -9 to +9
+        const lz = pos.getZ(i);
+
+        // Distance inward from shoreline edge
+        const inward = side === -1 ? (9 - lx) : (lx + 9);
+        // Smooth rise from water edge (inward=0) up to snowy plateau
+        const slope = Math.min(1, Math.max(0, inward / 2.4));
+        const baseH = Math.pow(slope, 0.75) * 0.85 - 0.12;
+
+        // Organic snowdrifts + shoreline curve
+        const undulation =
+          Math.sin(lz * 0.35 + side) * 0.14 +
+          Math.cos(lx * 0.6 + lz * 0.25) * 0.1;
+
+        pos.setY(i, baseH + undulation * slope);
+      }
+      bankGeo.computeVertexNormals();
+
+      const snowMat = new THREE.MeshStandardMaterial({
+        color: 0xeef7ff,
+        roughness: 0.85,
+        metalness: 0.02
+      });
+      const bankMesh = new THREE.Mesh(bankGeo, snowMat);
+      bankMesh.receiveShadow = true;
+      bankMesh.castShadow = true;
+      // Offset so inner edge is at local x = 0
+      bankMesh.position.x = side * (bankWidth / 2);
+      group.add(bankMesh);
+
+      // Add snowy pine trees & icy rocks along the bank
+      const treePositions = [
+        [side * 3.8, -10.5, 1.05],
+        [side * 5.6, -7.2, 1.3],
+        [side * 4.2, -4.5, 0.85],
+        [side * 6.2, 4.8, 1.25],
+        [side * 3.6, 8.2, 0.95],
+        [side * 5.4, 11.4, 1.15],
+        [side * 7.8, -1.5, 1.35]
+      ];
+
+      treePositions.forEach(([tx, tz, scale]) => {
+        const tree = createPineTree(scale);
+        tree.position.set(tx, 0.7, tz);
+        group.add(tree);
+      });
+
+      // Shoreline rocks
+      const rockOffsets = [-11, -6.5, -2.8, 3.2, 7.6, 11.8];
+      rockOffsets.forEach((rz, idx) => {
+        const rock = createSnowRock(0.45 + (idx % 3) * 0.18);
+        rock.position.set(side * (0.4 + (idx % 2) * 0.35), 0.1, rz);
+        rock.rotation.y = idx * 1.4;
+        group.add(rock);
+      });
+
+      if (side === -1) {
+        // Left Bank: Robot Camp & Lantern
+        const lantern = createLanternPost(0x6be8ff);
+        lantern.position.set(-2.2, 0.72, -1.6);
+        group.add(lantern);
+
+        const pad = createLandingPad(0x38bdf8, 0xbae6fd);
+        pad.position.set(-1.9, 0.76, 0.4);
+        group.add(pad);
+      } else {
+        // Right Bank: Santa's Cozy Drop-off & Warm Lantern
+        const lantern = createLanternPost(0xffb84d);
+        lantern.position.set(2.2, 0.72, -1.6);
+        group.add(lantern);
+
+        const pad = createLandingPad(0xdc2626, 0xfde047);
+        pad.position.set(1.9, 0.76, 0.4);
+        group.add(pad);
+
+        const sleigh = createMiniSleigh();
+        sleigh.position.set(4.1, 0.74, -0.6);
+        sleigh.rotation.y = -0.35;
+        group.add(sleigh);
+      }
+
+      return group;
+    }
+
+    function createPineTree(scale = 1) {
+      const tree = new THREE.Group();
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.14, 0.2, 0.8, 7),
+        new THREE.MeshStandardMaterial({ color: 0x5c3d2e, roughness: 0.9 })
+      );
+      trunk.position.y = 0.35;
+      trunk.castShadow = true;
+      tree.add(trunk);
+
+      const foliageMat = new THREE.MeshStandardMaterial({ color: 0x1e5645, roughness: 0.85 });
+      const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xf4fbff, roughness: 0.8 });
+
+      const tiers = [
+        { r: 1.05, h: 1.35, y: 1.1 },
+        { r: 0.82, h: 1.15, y: 1.85 },
+        { r: 0.56, h: 0.95, y: 2.5 }
+      ];
+
+      tiers.forEach((t) => {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(t.r, t.h, 7), foliageMat);
+        cone.position.y = t.y;
+        cone.castShadow = true;
+        cone.receiveShadow = true;
+        tree.add(cone);
+
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(t.r * 0.72, t.h * 0.52, 7), snowCapMat);
+        cap.position.y = t.y + t.h * 0.26;
+        cap.castShadow = true;
+        tree.add(cap);
+      });
+
+      tree.scale.setScalar(scale);
+      return tree;
+    }
+
+    function createSnowRock(size = 0.5) {
+      const rock = new THREE.Group();
+      const geo = new THREE.DodecahedronGeometry(size, 0);
+      const mesh = new THREE.Mesh(
+        geo,
+        new THREE.MeshStandardMaterial({ color: 0x62788d, roughness: 0.85, flatShading: true })
+      );
+      mesh.scale.set(1.2, 0.65, 1.0);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      rock.add(mesh);
+
+      const cap = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(size * 0.82, 0),
+        new THREE.MeshStandardMaterial({ color: 0xf0f8ff, roughness: 0.8, flatShading: true })
+      );
+      cap.scale.set(1.05, 0.35, 0.9);
+      cap.position.y = size * 0.32;
+      rock.add(cap);
+
+      return rock;
+    }
+
+    function createLanternPost(glowColor) {
+      const post = new THREE.Group();
+      const pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.07, 0.09, 1.7, 8),
+        new THREE.MeshStandardMaterial({ color: 0x2a3542, roughness: 0.6, metalness: 0.4 })
+      );
+      pole.position.y = 0.85;
+      pole.castShadow = true;
+      post.add(pole);
+
+      const bulb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.22, 12, 12),
+        new THREE.MeshStandardMaterial({
+          color: glowColor,
+          emissive: glowColor,
+          emissiveIntensity: 1.6,
+          roughness: 0.2
+        })
+      );
+      bulb.position.y = 1.75;
+      post.add(bulb);
+
+      const cap = new THREE.Mesh(
+        new THREE.ConeGeometry(0.28, 0.18, 8),
+        new THREE.MeshStandardMaterial({ color: 0x2a3542, roughness: 0.6 })
+      );
+      cap.position.y = 1.98;
+      post.add(cap);
+
+      const light = new THREE.PointLight(glowColor, 2.8, 9, 1.6);
+      light.position.y = 1.75;
+      post.add(light);
+
+      return post;
+    }
+
+    function createLandingPad(primaryColor, trimColor) {
+      const pad = new THREE.Group();
+      const outer = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.15, 1.25, 0.1, 24),
+        new THREE.MeshStandardMaterial({ color: trimColor, roughness: 0.5 })
+      );
+      outer.receiveShadow = true;
+      pad.add(outer);
+
+      const inner = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.92, 0.92, 0.12, 24),
+        new THREE.MeshStandardMaterial({
+          color: primaryColor,
+          emissive: primaryColor,
+          emissiveIntensity: 0.25,
+          roughness: 0.5
+        })
+      );
+      pad.add(inner);
+      return pad;
+    }
+
+    function createMiniSleigh() {
+      const sleigh = new THREE.Group();
+      const redMat = new THREE.MeshStandardMaterial({ color: 0xc81e1e, roughness: 0.45 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.3, metalness: 0.6 });
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.55, 0.9), redMat);
+      body.position.y = 0.42;
+      body.castShadow = true;
+      sleigh.add(body);
+
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.55, 0.9), redMat);
+      back.position.set(0.58, 0.85, 0);
+      back.castShadow = true;
+      sleigh.add(back);
+
+      [-0.42, 0.42].forEach((zOff) => {
+        const runner = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.08, 0.08), goldMat);
+        runner.position.set(0, 0.08, zOff);
+        sleigh.add(runner);
+      });
+
+      return sleigh;
+    }
+
+    const leftBank = createSnowBank(-1);
+    leftBank.position.x = -currentHalfWidth;
+    scene.add(leftBank);
+
+    const rightBank = createSnowBank(1);
+    rightBank.position.x = currentHalfWidth;
+    scene.add(rightBank);
+
+    // =========================================================================
+    // Drifting Ice Chunks
+    // =========================================================================
+    const iceChunks = [];
+    const iceGroup = new THREE.Group();
+    scene.add(iceGroup);
+
+    const iceSideMat = new THREE.MeshStandardMaterial({
+      color: 0x9ae4ff,
+      roughness: 0.25,
+      metalness: 0.05,
+      flatShading: true
+    });
+    const iceTopMat = new THREE.MeshStandardMaterial({
+      color: 0xf2fbff,
+      roughness: 0.7,
+      flatShading: true
+    });
+
+    function createIceChunkMesh(radius) {
+      const chunk = new THREE.Group();
+      const sides = 6 + Math.floor(Math.random() * 3);
+
+      const baseGeo = new THREE.CylinderGeometry(radius * 0.92, radius * 1.05, 0.34, sides);
+      // Perturb vertices slightly for natural jagged ice shape
+      const pos = baseGeo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vz = pos.getZ(i);
+        const jitter = 0.85 + Math.sin(vx * 3.1 + vz * 2.7) * 0.18;
+        pos.setX(i, vx * jitter);
+        pos.setZ(i, vz * jitter);
+      }
+      baseGeo.computeVertexNormals();
+
+      const baseMesh = new THREE.Mesh(baseGeo, iceSideMat);
+      baseMesh.castShadow = true;
+      baseMesh.receiveShadow = true;
+      chunk.add(baseMesh);
+
+      const topGeo = new THREE.CylinderGeometry(radius * 0.78, radius * 0.9, 0.12, sides);
+      const topMesh = new THREE.Mesh(topGeo, iceTopMat);
+      topMesh.position.y = 0.18;
+      topMesh.receiveShadow = true;
+      chunk.add(topMesh);
+
+      return chunk;
+    }
+
+    const NUM_ICE = 20;
+    for (let i = 0; i < NUM_ICE; i++) {
+      const radius = 0.55 + Math.random() * 0.95;
+      const mesh = createIceChunkMesh(radius);
+      const laneMargin = 1.2;
+      const span = Math.max(1.5, currentHalfWidth - laneMargin);
+      const x = (Math.random() * 2 - 1) * span;
+      const z = -RIVER_LENGTH / 2 + Math.random() * RIVER_LENGTH;
+
+      mesh.position.set(x, 0.04, z);
+      mesh.rotation.y = Math.random() * Math.PI * 2;
+      iceGroup.add(mesh);
+
+      iceChunks.push({
+        mesh,
+        radius,
+        vx: 0,
+        vzOffset: 0,
+        rotSpeed: (Math.random() - 0.5) * 0.35,
+        bobPhase: Math.random() * Math.PI * 2,
+        speedFactor: 0.78 + Math.random() * 0.4
+      });
+    }
+
+    // =========================================================================
+    // Procedural 3D Narwhal (Swims & Surfaces Occasionally)
+    // =========================================================================
+    function createNarwhal() {
+      const narwhal = new THREE.Group();
+
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: 0x3b6e8c,
+        roughness: 0.35,
+        metalness: 0.08
+      });
+      const bellyMat = new THREE.MeshStandardMaterial({
+        color: 0xdbeeff,
+        roughness: 0.4
+      });
+      const tuskMat = new THREE.MeshStandardMaterial({
+        color: 0xfde68a,
+        roughness: 0.25,
+        metalness: 0.2
+      });
+
+      // Torso (oriented along +Z)
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 14), bodyMat);
+      body.scale.set(0.85, 0.78, 2.2);
+      body.castShadow = true;
+      narwhal.add(body);
+
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(0.48, 14, 12), bellyMat);
+      belly.scale.set(0.76, 0.55, 1.85);
+      belly.position.y = -0.14;
+      narwhal.add(belly);
+
+      // Cute eyes
+      const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2 });
+      [-0.36, 0.36].forEach((ex) => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), eyeMat);
+        eye.position.set(ex, 0.08, 0.78);
+        narwhal.add(eye);
+      });
+
+      // Side flippers
+      [-1, 1].forEach((side) => {
+        const flipper = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.3), bodyMat);
+        flipper.position.set(side * 0.52, -0.08, 0.25);
+        flipper.rotation.y = side * -0.45;
+        flipper.rotation.z = side * -0.2;
+        narwhal.add(flipper);
+      });
+
+      // Spiral Ivory Tusk!
+      const tusk = new THREE.Mesh(new THREE.ConeGeometry(0.075, 1.45, 10), tuskMat);
+      tusk.rotation.x = Math.PI / 2;
+      tusk.position.set(0, 0.06, 1.75);
+      tusk.castShadow = true;
+      narwhal.add(tusk);
+
+      // Animated Tail Fluke Pivot
+      const tailPivot = new THREE.Group();
+      tailPivot.position.set(0, 0, -1.08);
+      const fluke = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.08, 0.42), bodyMat);
+      fluke.position.z = -0.22;
+      tailPivot.add(fluke);
+      narwhal.add(tailPivot);
+
+      narwhal.userData.tailPivot = tailPivot;
+      return narwhal;
+    }
+
+    const narwhalMesh = createNarwhal();
+    narwhalMesh.visible = false;
+    scene.add(narwhalMesh);
+
+    const narwhalState = {
+      active: false,
+      progress: 0,
+      duration: 9.5,
+      startX: 0,
+      dirZ: 1, // swims downstream or upstream
+      nextSpawnAt: 4.0 // first appearance fairly soon!
+    };
+
+    function summonNarwhal() {
+      if (narwhalState.active) return;
+      narwhalState.active = true;
+      narwhalState.progress = 0;
+      const safeMargin = Math.max(1.0, currentHalfWidth - 1.8);
+      narwhalState.startX = (Math.random() * 2 - 1) * safeMargin * 0.65;
+      narwhalState.dirZ = Math.random() > 0.3 ? 1 : -1;
+      narwhalMesh.visible = true;
+      playSplashSound();
+    }
+
+    // =========================================================================
+    // Procedural 3D Penguin (Rides an Ice Floe Occasionally!)
+    // =========================================================================
+    function createPenguin() {
+      const penguin = new THREE.Group();
+
+      const blackMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 });
+      const orangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 });
+
+      // Body
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 0.68, 12), blackMat);
+      body.position.y = 0.4;
+      body.castShadow = true;
+      penguin.add(body);
+
+      // White belly
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), whiteMat);
+      belly.scale.set(0.9, 1.2, 0.65);
+      belly.position.set(0, 0.38, 0.14);
+      penguin.add(belly);
+
+      // Head
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), blackMat);
+      head.position.y = 0.84;
+      head.castShadow = true;
+      penguin.add(head);
+
+      // Eyes
+      [-0.08, 0.08].forEach((ex) => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), whiteMat);
+        eye.position.set(ex, 0.88, 0.18);
+        penguin.add(eye);
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), blackMat);
+        pupil.position.set(ex, 0.88, 0.205);
+        penguin.add(pupil);
+      });
+
+      // Beak
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.18, 8), orangeMat);
+      beak.rotation.x = Math.PI / 2;
+      beak.position.set(0, 0.82, 0.26);
+      penguin.add(beak);
+
+      // Feet
+      [-0.11, 0.11].forEach((fx) => {
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.18), orangeMat);
+        foot.position.set(fx, 0.04, 0.06);
+        penguin.add(foot);
+      });
+
+      // Animated Wings
+      const wings = [];
+      [-1, 1].forEach((side) => {
+        const wingPivot = new THREE.Group();
+        wingPivot.position.set(side * 0.25, 0.58, 0);
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.34, 0.16), blackMat);
+        wing.position.set(side * 0.03, -0.14, 0);
+        wingPivot.add(wing);
+        penguin.add(wingPivot);
+        wings.push({ pivot: wingPivot, side });
+      });
+
+      penguin.userData.wings = wings;
+      return penguin;
+    }
+
+    const penguinIceFloe = createIceChunkMesh(1.15);
+    const penguinMesh = createPenguin();
+    penguinMesh.position.y = 0.22;
+    penguinIceFloe.add(penguinMesh);
+    penguinIceFloe.visible = false;
+    scene.add(penguinIceFloe);
+
+    const penguinState = {
+      active: false,
+      z: -RIVER_LENGTH / 2 - 2,
+      x: 0,
+      nextSpawnAt: 9.0
+    };
+
+    function summonPenguin() {
+      if (penguinState.active) return;
+      penguinState.active = true;
+      penguinState.z = -RIVER_LENGTH / 2 - 2;
+      const safeMargin = Math.max(1.0, currentHalfWidth - 1.6);
+      penguinState.x = (Math.random() * 2 - 1) * safeMargin * 0.7;
+      penguinIceFloe.position.set(penguinState.x, 0.05, penguinState.z);
+      penguinIceFloe.visible = true;
+      playChimeSound();
+    }
+
+    // =========================================================================
+    // Gentle Falling Snowflakes
+    // =========================================================================
+    const SNOW_COUNT = 320;
+    const snowGeo = new THREE.BufferGeometry();
+    const snowPos = new Float32Array(SNOW_COUNT * 3);
+    const snowSpeeds = new Float32Array(SNOW_COUNT);
+
+    for (let i = 0; i < SNOW_COUNT; i++) {
+      snowPos[i * 3] = (Math.random() - 0.5) * 38;
+      snowPos[i * 3 + 1] = Math.random() * 16 + 0.5;
+      snowPos[i * 3 + 2] = (Math.random() - 0.5) * 36;
+      snowSpeeds[i] = 0.8 + Math.random() * 1.1;
+    }
+    snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+
+    // Soft circular snowflake texture via canvas
+    const snowCanvas = document.createElement('canvas');
+    snowCanvas.width = 32;
+    snowCanvas.height = 32;
+    const sCtx = snowCanvas.getContext('2d');
+    const grad = sCtx.createRadialGradient(16, 16, 1, 16, 16, 15);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.5, 'rgba(230,248,255,0.65)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    sCtx.fillStyle = grad;
+    sCtx.fillRect(0, 0, 32, 32);
+
+    const snowMat = new THREE.PointsMaterial({
+      size: 0.34,
+      map: new THREE.CanvasTexture(snowCanvas),
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.85
+    });
+    const snowParticles = new THREE.Points(snowGeo, snowMat);
+    scene.add(snowParticles);
+
+    // =========================================================================
+    // Optional Web Audio Ambient Brook & Gentle Effects (Muted by Default)
+    // =========================================================================
+    let audioCtx = null;
+    let soundEnabled = false;
+    let brookGain = null;
+
+    function initAudio() {
+      if (audioCtx) return;
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioContext();
+
+      // Filtered white noise for gentle winter river babble
+      const bufferSize = audioCtx.sampleRate * 2;
+      const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const output = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        output[i] = Math.random() * 2 - 1;
+      }
+
+      const whiteNoise = audioCtx.createBufferSource();
+      whiteNoise.buffer = noiseBuffer;
+      whiteNoise.loop = true;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 420;
+      filter.Q.value = 0.7;
+
+      brookGain = audioCtx.createGain();
+      brookGain.gain.value = 0.0;
+
+      whiteNoise.connect(filter);
+      filter.connect(brookGain);
+      brookGain.connect(audioCtx.destination);
+      whiteNoise.start();
+    }
+
+    function playSplashSound() {
+      if (!soundEnabled || !audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(340, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(120, audioCtx.currentTime + 0.18);
+      gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.22);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.22);
+    }
+
+    function playChimeSound() {
+      if (!soundEnabled || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      [523.25, 659.25].forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + i * 0.08);
+        gain.gain.setValueAtTime(0.06, now + i * 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.35);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + i * 0.08);
+        osc.stop(now + i * 0.08 + 0.35);
+      });
+    }
+
+    // =========================================================================
+    // Pointer Interaction (Ripples + Nudging Ice Chunks)
+    // =========================================================================
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    function handleInteraction(clientX, clientY) {
+      pointer.x = (clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+
+      const hits = raycaster.intersectObject(waterMesh);
+      if (hits.length > 0) {
+        const pt = hits[0].point;
+        if (Math.abs(pt.x) < currentHalfWidth) {
+          spawnRipple(pt.x, pt.z, 1.0);
+          playSplashSound();
+
+          // Nudge nearby ice chunks
+          iceChunks.forEach((ice) => {
+            const dx = ice.mesh.position.x - pt.x;
+            const dz = ice.mesh.position.z - pt.z;
+            const dist = Math.hypot(dx, dz);
+            if (dist < 3.2 && dist > 0.01) {
+              const force = (1 - dist / 3.2) * 2.2;
+              ice.vx += (dx / dist) * force;
+              ice.vzOffset += (dz / dist) * force;
+              ice.rotSpeed += (Math.random() - 0.5) * 0.8;
+            }
+          });
+        }
+      }
+    }
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      handleInteraction(e.clientX, e.clientY);
+    });
+
+    // =========================================================================
+    // Discreet Auto-Hiding HUD & Keyboard Shortcuts
+    // =========================================================================
+    const hud = document.getElementById('hud');
+    const toast = document.getElementById('toast');
+    const btnNarwhal = document.getElementById('btn-narwhal');
+    const btnPenguin = document.getElementById('btn-penguin');
+    const btnFlow = document.getElementById('btn-flow');
+    const btnWidth = document.getElementById('btn-width');
+    const btnSound = document.getElementById('btn-sound');
+    const btnFullscreen = document.getElementById('btn-fullscreen');
+
+    let hudTimer = null;
+    function showHud() {
+      hud.classList.add('visible');
+      clearTimeout(hudTimer);
+      hudTimer = setTimeout(() => {
+        hud.classList.remove('visible');
+      }, 4000);
+    }
+
+    window.addEventListener('pointermove', showHud);
+    hud.addEventListener('pointerenter', () => clearTimeout(hudTimer));
+    hud.addEventListener('pointerleave', showHud);
+
+    // Initial welcome toast fades out cleanly
+    setTimeout(() => toast.classList.add('show'), 400);
+    setTimeout(() => toast.classList.remove('show'), 4500);
+
+    btnNarwhal.addEventListener('click', () => {
+      summonNarwhal();
+      showHud();
+    });
+
+    btnPenguin.addEventListener('click', () => {
+      summonPenguin();
+      showHud();
+    });
+
+    btnFlow.addEventListener('click', () => {
+      flowIdx = (flowIdx + 1) % FLOW_MODES.length;
+      btnFlow.textContent = `🌊 Flow: ${FLOW_MODES[flowIdx].label}`;
+      showHud();
+    });
+
+    btnWidth.addEventListener('click', () => {
+      widthIdx = (widthIdx + 1) % WIDTH_MODES.length;
+      targetHalfWidth = WIDTH_MODES[widthIdx].halfWidth;
+      btnWidth.textContent = `↔️ Gap: ${WIDTH_MODES[widthIdx].label}`;
+      showHud();
+    });
+
+    btnSound.addEventListener('click', () => {
+      initAudio();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      soundEnabled = !soundEnabled;
+      brookGain.gain.setTargetAtTime(soundEnabled ? 0.045 : 0.0, audioCtx.currentTime, 0.25);
+      btnSound.textContent = soundEnabled ? '🔊 Sound' : '🔇 Sound';
+      btnSound.classList.toggle('active', soundEnabled);
+      showHud();
+    });
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    btnFullscreen.addEventListener('click', () => {
+      toggleFullscreen();
+      showHud();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      if (k === 'n') summonNarwhal();
+      else if (k === 'p') summonPenguin();
+      else if (k === 'f') toggleFullscreen();
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // Main Animation Loop
+    // =========================================================================
+    const clock = new THREE.Clock();
+    let flowOffset = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      const flowSpeed = FLOW_MODES[flowIdx].speed;
+      flowOffset += dt * flowSpeed;
+
+      // Smoothly animate river width if changed
+      currentHalfWidth += (targetHalfWidth - currentHalfWidth) * Math.min(1, dt * 4.5);
+      leftBank.position.x = -currentHalfWidth;
+      rightBank.position.x = currentHalfWidth;
+
+      waterUniforms.uTime.value = elapsed;
+      waterUniforms.uFlowOffset.value = flowOffset;
+      waterUniforms.uHalfWidth.value = currentHalfWidth;
+
+      // 1. Update Drifting Ice Chunks
+      const bankLimit = Math.max(1.0, currentHalfWidth - 1.1);
+      for (const ice of iceChunks) {
+        ice.mesh.position.z += (flowSpeed * ice.speedFactor + ice.vzOffset) * dt;
+        ice.mesh.position.x += ice.vx * dt;
+
+        // Dampen interactive velocity
+        ice.vx *= Math.pow(0.25, dt);
+        ice.vzOffset *= Math.pow(0.25, dt);
+        ice.rotSpeed *= Math.pow(0.85, dt);
+
+        // Gentle bobbing & rotation
+        ice.mesh.position.y = 0.03 + Math.sin(elapsed * 1.8 + ice.bobPhase) * 0.035;
+        ice.mesh.rotation.y += ice.rotSpeed * dt;
+        ice.mesh.rotation.x = Math.sin(elapsed * 1.5 + ice.bobPhase) * 0.04;
+        ice.mesh.rotation.z = Math.cos(elapsed * 1.3 + ice.bobPhase) * 0.04;
+
+        // Keep ice off the banks
+        if (ice.mesh.position.x > bankLimit) {
+          ice.mesh.position.x = bankLimit;
+          ice.vx = -Math.abs(ice.vx) - 0.3;
+        } else if (ice.mesh.position.x < -bankLimit) {
+          ice.mesh.position.x = -bankLimit;
+          ice.vx = Math.abs(ice.vx) + 0.3;
+        }
+
+        // Wrap around downstream -> upstream
+        if (ice.mesh.position.z > RIVER_LENGTH / 2 + 2) {
+          ice.mesh.position.z = -RIVER_LENGTH / 2 - 2;
+          ice.mesh.position.x = (Math.random() * 2 - 1) * (bankLimit * 0.85);
+        }
+      }
+
+      // 2. Update Occasional Narwhal
+      if (!narwhalState.active && elapsed >= narwhalState.nextSpawnAt) {
+        summonNarwhal();
+      }
+      if (narwhalState.active) {
+        narwhalState.progress += dt / narwhalState.duration;
+        const t = narwhalState.progress;
+
+        if (t >= 1) {
+          narwhalState.active = false;
+          narwhalMesh.visible = false;
+          narwhalState.nextSpawnAt = elapsed + 14 + Math.random() * 10;
+        } else {
+          const zSpan = RIVER_LENGTH + 4;
+          const zPos = narwhalState.dirZ === 1
+            ? -zSpan / 2 + t * zSpan
+            : zSpan / 2 - t * zSpan;
+
+          const xPos = narwhalState.startX + Math.sin(t * Math.PI * 2.5) * 1.1;
+
+          // Surface arc: rises up above water twice during its journey!
+          const surfaceWave = Math.sin(t * Math.PI * 2.0);
+          const yPos = -0.55 + Math.max(-0.2, surfaceWave) * 0.85;
+
+          narwhalMesh.position.set(xPos, yPos, zPos);
+
+          // Face swimming direction & pitch gently with dive/surface
+          const dx = Math.cos(t * Math.PI * 2.5) * 1.1 * Math.PI * 2.5;
+          const dz = narwhalState.dirZ * zSpan;
+          narwhalMesh.rotation.y = Math.atan2(dx, dz);
+          narwhalMesh.rotation.x = -Math.cos(t * Math.PI * 2.0) * 0.28;
+
+          // Tail swish
+          narwhalMesh.userData.tailPivot.rotation.x = Math.sin(elapsed * 8.5) * 0.35;
+
+          // Occasional surface ripple
+          if (yPos > 0.05 && Math.random() < dt * 2.5) {
+            spawnRipple(xPos, zPos, 0.55);
+          }
+        }
+      }
+
+      // 3. Update Occasional Penguin on Ice Floe
+      if (!penguinState.active && elapsed >= penguinState.nextSpawnAt) {
+        summonPenguin();
+      }
+      if (penguinState.active) {
+        penguinState.z += flowSpeed * 0.85 * dt;
+        const bob = Math.sin(elapsed * 2.2) * 0.04;
+        penguinIceFloe.position.set(
+          penguinState.x + Math.sin(elapsed * 0.7) * 0.35,
+          0.04 + bob,
+          penguinState.z
+        );
+        penguinIceFloe.rotation.y = Math.sin(elapsed * 0.45) * 0.4;
+
+        // Happy penguin waddle & flipper flap
+        penguinMesh.rotation.z = Math.sin(elapsed * 5.0) * 0.09;
+        for (const w of penguinMesh.userData.wings) {
+          w.pivot.rotation.z = w.side * (0.25 + Math.sin(elapsed * 7.0) * 0.28);
+        }
+
+        if (penguinState.z > RIVER_LENGTH / 2 + 2.5) {
+          penguinState.active = false;
+          penguinIceFloe.visible = false;
+          penguinState.nextSpawnAt = elapsed + 12 + Math.random() * 10;
+        }
+      }
+
+      // 4. Update Falling Snow
+      const sArr = snowGeo.attributes.position.array;
+      for (let i = 0; i < SNOW_COUNT; i++) {
+        sArr[i * 3 + 1] -= snowSpeeds[i] * dt;
+        sArr[i * 3] += Math.sin(elapsed * 0.8 + i) * 0.25 * dt;
+        if (sArr[i * 3 + 1] < 0.2) {
+          sArr[i * 3 + 1] = 16;
+          sArr[i * 3] = (Math.random() - 0.5) * 38;
+          sArr[i * 3 + 2] = (Math.random() - 0.5) * 36;
+        }
+      }
+      snowGeo.attributes.position.needsUpdate = true;
+
+      renderer.render(scene, camera);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
