@@ -165,9 +165,9 @@
       0.5,
       140
     );
-    // High-angle video-table view with subtle 3D depth tilt
-    camera.position.set(0, 27, 6.2);
-    camera.lookAt(0, 0, 0.4);
+    // Nearly straight-down top-down video-table view
+    camera.position.set(0, 28, 0.8);
+    camera.lookAt(0, 0, 0);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -442,23 +442,15 @@
       });
 
       if (side === -1) {
-        // Left Bank: Robot Camp & Lantern
+        // Left Bank: Robot Camp Lantern
         const lantern = createLanternPost(0x6be8ff);
         lantern.position.set(-2.2, 0.72, -1.6);
         group.add(lantern);
-
-        const pad = createLandingPad(0x38bdf8, 0xbae6fd);
-        pad.position.set(-1.9, 0.76, 0.4);
-        group.add(pad);
       } else {
-        // Right Bank: Santa's Cozy Drop-off & Warm Lantern
+        // Right Bank: Santa's Cozy Sleigh & Warm Lantern
         const lantern = createLanternPost(0xffb84d);
         lantern.position.set(2.2, 0.72, -1.6);
         group.add(lantern);
-
-        const pad = createLandingPad(0xdc2626, 0xfde047);
-        pad.position.set(1.9, 0.76, 0.4);
-        group.add(pad);
 
         const sleigh = createMiniSleigh();
         sleigh.position.set(4.1, 0.74, -0.6);
@@ -562,28 +554,6 @@
       post.add(light);
 
       return post;
-    }
-
-    function createLandingPad(primaryColor, trimColor) {
-      const pad = new THREE.Group();
-      const outer = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.15, 1.25, 0.1, 24),
-        new THREE.MeshStandardMaterial({ color: trimColor, roughness: 0.5 })
-      );
-      outer.receiveShadow = true;
-      pad.add(outer);
-
-      const inner = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.92, 0.92, 0.12, 24),
-        new THREE.MeshStandardMaterial({
-          color: primaryColor,
-          emissive: primaryColor,
-          emissiveIntensity: 0.25,
-          roughness: 0.5
-        })
-      );
-      pad.add(inner);
-      return pad;
     }
 
     function createMiniSleigh() {
