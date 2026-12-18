@@ -920,7 +920,7 @@
 
     const PRESENT_COLORS = [0xdc2626, 0x2563eb, 0x16a34a, 0x9333ea];
 
-    function createFloeRider(riderMesh, floeRadius, nextSpawnAt, speedMult, animateFn, onSummon) {
+    function createFloeRider(riderMesh, floeRadius, nextSpawnAt, speedMult, animateFn, onSummon, respawnMin = 14, respawnSpread = 14) {
       const floe = createIceChunkMesh(floeRadius);
       riderMesh.position.y = 0.22;
       floe.add(riderMesh);
@@ -936,21 +936,26 @@
         nextSpawnAt,
         speedMult,
         animateFn,
-        onSummon
+        onSummon,
+        respawnMin,
+        respawnSpread
       };
     }
 
     const penguinRider = createFloeRider(
       createPenguin(),
       1.15,
-      8.0,
+      5.3,
       0.85,
       (rider, elapsed) => {
         rider.rotation.z = Math.sin(elapsed * 5.0) * 0.09;
         for (const w of rider.userData.wings) {
           w.pivot.rotation.z = w.side * (0.25 + Math.sin(elapsed * 7.0) * 0.28);
         }
-      }
+      },
+      null,
+      9.3,
+      9.3
     );
 
     const presentRider = createFloeRider(
@@ -1360,7 +1365,7 @@
           if (r.z > RIVER_LENGTH / 2 + 2.5) {
             r.active = false;
             r.floe.visible = false;
-            r.nextSpawnAt = elapsed + 14 + Math.random() * 14;
+            r.nextSpawnAt = elapsed + r.respawnMin + Math.random() * r.respawnSpread;
           }
         }
       }
