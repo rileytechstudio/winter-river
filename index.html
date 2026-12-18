@@ -35,120 +35,45 @@
       height: 100%;
     }
 
-    /* Discreet auto-hiding controls for video table */
-    #hud {
+    /* Discreet top-right fullscreen button */
+    #btn-fullscreen {
       position: fixed;
-      bottom: 18px;
-      left: 50%;
-      transform: translateX(-50%) translateY(12px);
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 14px;
-      border-radius: 999px;
-      background: rgba(10, 28, 46, 0.72);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(180, 230, 255, 0.22);
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.35s ease, transform 0.35s ease;
-      z-index: 20;
-      flex-wrap: wrap;
-      justify-content: center;
-      max-width: calc(100vw - 24px);
-    }
-
-    #hud.visible {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-      pointer-events: auto;
-    }
-
-    .hud-btn {
+      top: 14px;
+      right: 14px;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
       appearance: none;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      background: rgba(255, 255, 255, 0.08);
-      color: #eaf7ff;
-      font-size: 13px;
-      font-weight: 600;
-      padding: 7px 12px;
-      border-radius: 999px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: background 0.2s ease, transform 0.12s ease, border-color 0.2s ease;
-      white-space: nowrap;
-    }
-
-    .hud-btn:hover {
-      background: rgba(120, 210, 255, 0.24);
-      border-color: rgba(160, 230, 255, 0.45);
-    }
-
-    .hud-btn:active {
-      transform: scale(0.95);
-    }
-
-    .hud-btn.active {
-      background: rgba(76, 195, 217, 0.35);
-      border-color: rgba(130, 235, 255, 0.65);
-      color: #ffffff;
-    }
-
-    .hud-sep {
-      width: 1px;
-      height: 20px;
-      background: rgba(255, 255, 255, 0.16);
-      margin: 0 2px;
-    }
-
-    #toast {
-      position: fixed;
-      top: 18px;
-      left: 50%;
-      transform: translateX(-50%);
-      padding: 8px 16px;
-      border-radius: 999px;
-      background: rgba(10, 28, 46, 0.68);
+      border: 1px solid rgba(180, 230, 255, 0.28);
+      background: rgba(10, 28, 46, 0.55);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
-      border: 1px solid rgba(180, 230, 255, 0.2);
-      color: #dff4ff;
-      font-size: 13px;
-      font-weight: 500;
-      letter-spacing: 0.2px;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.6s ease;
-      z-index: 15;
-      white-space: nowrap;
+      color: #eaf7ff;
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0.65;
+      transition: opacity 0.2s ease, background 0.2s ease, transform 0.12s ease;
+      z-index: 20;
     }
 
-    #toast.show {
+    #btn-fullscreen:hover {
       opacity: 1;
+      background: rgba(20, 60, 92, 0.78);
+    }
+
+    #btn-fullscreen:active {
+      transform: scale(0.92);
     }
   </style>
 </head>
 <body>
   <div id="canvas-container"></div>
 
-  <div id="toast">Click or tap the river for ripples • Move pointer for controls</div>
-
-  <div id="hud" role="toolbar" aria-label="Winter River Controls">
-    <button class="hud-btn" id="btn-narwhal" title="Summon Narwhal (N)">🐳 Narwhal</button>
-    <button class="hud-btn" id="btn-penguin" title="Summon Penguin (P)">🐧 Penguin</button>
-    <button class="hud-btn" id="btn-present" title="Float a Present (G)">🎁 Present</button>
-    <button class="hud-btn" id="btn-elf" title="Summon Elf (E)">🧝 Elf</button>
-    <div class="hud-sep"></div>
-    <button class="hud-btn" id="btn-flow" title="Change River Speed">🌊 Flow: Normal</button>
-    <button class="hud-btn" id="btn-width" title="Adjust River Gap Width">↔️ Gap: Medium</button>
-    <div class="hud-sep"></div>
-    <button class="hud-btn" id="btn-sound" title="Toggle Ambient River Sound">🔇 Sound</button>
-    <button class="hud-btn" id="btn-fullscreen" title="Toggle Fullscreen (F)">⛶ Fullscreen</button>
-  </div>
+  <button id="btn-fullscreen" title="Toggle Fullscreen (F)" aria-label="Toggle Fullscreen">⛶</button>
 
   <script type="module">
     import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
@@ -1147,78 +1072,9 @@
     });
 
     // =========================================================================
-    // Discreet Auto-Hiding HUD & Keyboard Shortcuts
+    // Top-Right Fullscreen Button & Keyboard Shortcuts
     // =========================================================================
-    const hud = document.getElementById('hud');
-    const toast = document.getElementById('toast');
-    const btnNarwhal = document.getElementById('btn-narwhal');
-    const btnPenguin = document.getElementById('btn-penguin');
-    const btnPresent = document.getElementById('btn-present');
-    const btnElf = document.getElementById('btn-elf');
-    const btnFlow = document.getElementById('btn-flow');
-    const btnWidth = document.getElementById('btn-width');
-    const btnSound = document.getElementById('btn-sound');
     const btnFullscreen = document.getElementById('btn-fullscreen');
-
-    let hudTimer = null;
-    function showHud() {
-      hud.classList.add('visible');
-      clearTimeout(hudTimer);
-      hudTimer = setTimeout(() => {
-        hud.classList.remove('visible');
-      }, 4000);
-    }
-
-    window.addEventListener('pointermove', showHud);
-    hud.addEventListener('pointerenter', () => clearTimeout(hudTimer));
-    hud.addEventListener('pointerleave', showHud);
-
-    // Initial welcome toast fades out cleanly
-    setTimeout(() => toast.classList.add('show'), 400);
-    setTimeout(() => toast.classList.remove('show'), 4500);
-
-    btnNarwhal.addEventListener('click', () => {
-      summonNarwhal();
-      showHud();
-    });
-
-    btnPenguin.addEventListener('click', () => {
-      summonFloeRider(penguinRider);
-      showHud();
-    });
-
-    btnPresent.addEventListener('click', () => {
-      summonFloeRider(presentRider);
-      showHud();
-    });
-
-    btnElf.addEventListener('click', () => {
-      summonFloeRider(elfRider);
-      showHud();
-    });
-
-    btnFlow.addEventListener('click', () => {
-      flowIdx = (flowIdx + 1) % FLOW_MODES.length;
-      btnFlow.textContent = `🌊 Flow: ${FLOW_MODES[flowIdx].label}`;
-      showHud();
-    });
-
-    btnWidth.addEventListener('click', () => {
-      widthIdx = (widthIdx + 1) % WIDTH_MODES.length;
-      targetHalfWidth = WIDTH_MODES[widthIdx].halfWidth;
-      btnWidth.textContent = `↔️ Gap: ${WIDTH_MODES[widthIdx].label}`;
-      showHud();
-    });
-
-    btnSound.addEventListener('click', () => {
-      initAudio();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      soundEnabled = !soundEnabled;
-      brookGain.gain.setTargetAtTime(soundEnabled ? 0.045 : 0.0, audioCtx.currentTime, 0.25);
-      btnSound.textContent = soundEnabled ? '🔊 Sound' : '🔇 Sound';
-      btnSound.classList.toggle('active', soundEnabled);
-      showHud();
-    });
 
     function toggleFullscreen() {
       if (!document.fullscreenElement) {
@@ -1228,10 +1084,7 @@
       }
     }
 
-    btnFullscreen.addEventListener('click', () => {
-      toggleFullscreen();
-      showHud();
-    });
+    btnFullscreen.addEventListener('click', toggleFullscreen);
 
     window.addEventListener('keydown', (e) => {
       const k = e.key.toLowerCase();
