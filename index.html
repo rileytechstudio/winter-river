@@ -140,6 +140,8 @@
   <div id="hud" role="toolbar" aria-label="Winter River Controls">
     <button class="hud-btn" id="btn-narwhal" title="Summon Narwhal (N)">🐳 Narwhal</button>
     <button class="hud-btn" id="btn-penguin" title="Summon Penguin (P)">🐧 Penguin</button>
+    <button class="hud-btn" id="btn-present" title="Float a Present (G)">🎁 Present</button>
+    <button class="hud-btn" id="btn-elf" title="Summon Elf (E)">🧝 Elf</button>
     <div class="hud-sep"></div>
     <button class="hud-btn" id="btn-flow" title="Change River Speed">🌊 Flow: Normal</button>
     <button class="hud-btn" id="btn-width" title="Adjust River Gap Width">↔️ Gap: Medium</button>
@@ -754,7 +756,7 @@
     }
 
     // =========================================================================
-    // Procedural 3D Penguin (Rides an Ice Floe Occasionally!)
+    // Procedural 3D Ice-Floe Riders (Penguin, Present & Elf!)
     // =========================================================================
     function createPenguin() {
       const penguin = new THREE.Group();
@@ -763,25 +765,21 @@
       const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 });
       const orangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 });
 
-      // Body
       const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 0.68, 12), blackMat);
       body.position.y = 0.4;
       body.castShadow = true;
       penguin.add(body);
 
-      // White belly
       const belly = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), whiteMat);
       belly.scale.set(0.9, 1.2, 0.65);
       belly.position.set(0, 0.38, 0.14);
       penguin.add(belly);
 
-      // Head
       const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), blackMat);
       head.position.y = 0.84;
       head.castShadow = true;
       penguin.add(head);
 
-      // Eyes
       [-0.08, 0.08].forEach((ex) => {
         const eye = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), whiteMat);
         eye.position.set(ex, 0.88, 0.18);
@@ -791,20 +789,17 @@
         penguin.add(pupil);
       });
 
-      // Beak
       const beak = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.18, 8), orangeMat);
       beak.rotation.x = Math.PI / 2;
       beak.position.set(0, 0.82, 0.26);
       penguin.add(beak);
 
-      // Feet
       [-0.11, 0.11].forEach((fx) => {
         const foot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.18), orangeMat);
         foot.position.set(fx, 0.04, 0.06);
         penguin.add(foot);
       });
 
-      // Animated Wings
       const wings = [];
       [-1, 1].forEach((side) => {
         const wingPivot = new THREE.Group();
@@ -820,28 +815,183 @@
       return penguin;
     }
 
-    const penguinIceFloe = createIceChunkMesh(1.15);
-    const penguinMesh = createPenguin();
-    penguinMesh.position.y = 0.22;
-    penguinIceFloe.add(penguinMesh);
-    penguinIceFloe.visible = false;
-    scene.add(penguinIceFloe);
+    function createPresent() {
+      const present = new THREE.Group();
+      const boxMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 });
+      const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.25 });
 
-    const penguinState = {
-      active: false,
-      z: -RIVER_LENGTH / 2 - 2,
-      x: 0,
-      nextSpawnAt: 9.0
-    };
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.62, 0.76), boxMat);
+      box.position.y = 0.31;
+      box.castShadow = true;
+      present.add(box);
 
-    function summonPenguin() {
-      if (penguinState.active) return;
-      penguinState.active = true;
-      penguinState.z = -RIVER_LENGTH / 2 - 2;
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.14, 0.82), boxMat);
+      lid.position.y = 0.62;
+      lid.castShadow = true;
+      present.add(lid);
+
+      const ribbonX = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.72, 0.15), ribbonMat);
+      ribbonX.position.y = 0.36;
+      present.add(ribbonX);
+
+      const ribbonZ = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.72, 0.84), ribbonMat);
+      ribbonZ.position.y = 0.36;
+      present.add(ribbonZ);
+
+      [-0.14, 0.14].forEach((bx) => {
+        const bow = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.04, 8, 12), ribbonMat);
+        bow.position.set(bx, 0.76, 0);
+        bow.rotation.y = Math.PI / 2;
+        bow.rotation.z = bx > 0 ? -0.45 : 0.45;
+        present.add(bow);
+      });
+
+      present.userData.boxMat = boxMat;
+      return present;
+    }
+
+    function createElf() {
+      const elf = new THREE.Group();
+      const greenMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.6 });
+      const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xfdba74, roughness: 0.6 });
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 });
+
+      // Boots & Tunic
+      [-0.1, 0.1].forEach((bx) => {
+        const boot = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.14, 0.2), redMat);
+        boot.position.set(bx, 0.07, 0.04);
+        elf.add(boot);
+      });
+
+      const tunic = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 0.52, 12), greenMat);
+      tunic.position.y = 0.38;
+      tunic.castShadow = true;
+      elf.add(tunic);
+
+      const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.255, 0.27, 0.08, 12), darkMat);
+      belt.position.y = 0.3;
+      elf.add(belt);
+
+      // Head & Hat
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 12, 12), skinMat);
+      head.position.y = 0.78;
+      head.castShadow = true;
+      elf.add(head);
+
+      [-0.07, 0.07].forEach((ex) => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), darkMat);
+        eye.position.set(ex, 0.81, 0.18);
+        elf.add(eye);
+      });
+
+      const hatTrim = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.055, 8, 16), whiteMat);
+      hatTrim.rotation.x = Math.PI / 2;
+      hatTrim.position.y = 0.92;
+      elf.add(hatTrim);
+
+      const hatCone = new THREE.Mesh(new THREE.ConeGeometry(0.19, 0.48, 12), redMat);
+      hatCone.position.set(0, 1.16, -0.02);
+      hatCone.rotation.x = -0.15;
+      hatCone.castShadow = true;
+      elf.add(hatCone);
+
+      const pom = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), whiteMat);
+      pom.position.set(0, 1.4, -0.06);
+      elf.add(pom);
+
+      // Waving Arms
+      const arms = [];
+      [-1, 1].forEach((side) => {
+        const armPivot = new THREE.Group();
+        armPivot.position.set(side * 0.23, 0.56, 0);
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.28, 8), greenMat);
+        arm.position.set(side * 0.06, -0.1, 0);
+        arm.rotation.z = side * 0.3;
+        armPivot.add(arm);
+        elf.add(armPivot);
+        arms.push({ pivot: armPivot, side });
+      });
+
+      elf.userData.arms = arms;
+      return elf;
+    }
+
+    const PRESENT_COLORS = [0xdc2626, 0x2563eb, 0x16a34a, 0x9333ea];
+
+    function createFloeRider(riderMesh, floeRadius, nextSpawnAt, speedMult, animateFn, onSummon) {
+      const floe = createIceChunkMesh(floeRadius);
+      riderMesh.position.y = 0.22;
+      floe.add(riderMesh);
+      floe.visible = false;
+      scene.add(floe);
+
+      return {
+        floe,
+        riderMesh,
+        active: false,
+        z: -RIVER_LENGTH / 2 - 2,
+        x: 0,
+        nextSpawnAt,
+        speedMult,
+        animateFn,
+        onSummon
+      };
+    }
+
+    const penguinRider = createFloeRider(
+      createPenguin(),
+      1.15,
+      8.0,
+      0.85,
+      (rider, elapsed) => {
+        rider.rotation.z = Math.sin(elapsed * 5.0) * 0.09;
+        for (const w of rider.userData.wings) {
+          w.pivot.rotation.z = w.side * (0.25 + Math.sin(elapsed * 7.0) * 0.28);
+        }
+      }
+    );
+
+    const presentRider = createFloeRider(
+      createPresent(),
+      1.05,
+      14.0,
+      0.92,
+      (rider, elapsed) => {
+        rider.rotation.y += 0.008;
+        rider.rotation.z = Math.sin(elapsed * 2.4) * 0.05;
+      },
+      (rider) => {
+        const col = PRESENT_COLORS[Math.floor(Math.random() * PRESENT_COLORS.length)];
+        rider.userData.boxMat.color.setHex(col);
+      }
+    );
+
+    const elfRider = createFloeRider(
+      createElf(),
+      1.18,
+      20.0,
+      0.82,
+      (rider, elapsed) => {
+        rider.rotation.z = Math.sin(elapsed * 4.0) * 0.07;
+        for (const a of rider.userData.arms) {
+          a.pivot.rotation.z = a.side * (0.55 + Math.sin(elapsed * 6.5 + a.side) * 0.35);
+        }
+      }
+    );
+
+    const floeRiders = [penguinRider, presentRider, elfRider];
+
+    function summonFloeRider(r) {
+      if (r.active) return;
+      r.active = true;
+      r.z = -RIVER_LENGTH / 2 - 2;
       const safeMargin = Math.max(1.0, currentHalfWidth - 1.6);
-      penguinState.x = (Math.random() * 2 - 1) * safeMargin * 0.7;
-      penguinIceFloe.position.set(penguinState.x, 0.05, penguinState.z);
-      penguinIceFloe.visible = true;
+      r.x = (Math.random() * 2 - 1) * safeMargin * 0.7;
+      if (r.onSummon) r.onSummon(r.riderMesh);
+      r.floe.position.set(r.x, 0.05, r.z);
+      r.floe.visible = true;
       playChimeSound();
     }
 
@@ -998,6 +1148,8 @@
     const toast = document.getElementById('toast');
     const btnNarwhal = document.getElementById('btn-narwhal');
     const btnPenguin = document.getElementById('btn-penguin');
+    const btnPresent = document.getElementById('btn-present');
+    const btnElf = document.getElementById('btn-elf');
     const btnFlow = document.getElementById('btn-flow');
     const btnWidth = document.getElementById('btn-width');
     const btnSound = document.getElementById('btn-sound');
@@ -1026,7 +1178,17 @@
     });
 
     btnPenguin.addEventListener('click', () => {
-      summonPenguin();
+      summonFloeRider(penguinRider);
+      showHud();
+    });
+
+    btnPresent.addEventListener('click', () => {
+      summonFloeRider(presentRider);
+      showHud();
+    });
+
+    btnElf.addEventListener('click', () => {
+      summonFloeRider(elfRider);
       showHud();
     });
 
@@ -1069,7 +1231,9 @@
     window.addEventListener('keydown', (e) => {
       const k = e.key.toLowerCase();
       if (k === 'n') summonNarwhal();
-      else if (k === 'p') summonPenguin();
+      else if (k === 'p') summonFloeRider(penguinRider);
+      else if (k === 'g') summonFloeRider(presentRider);
+      else if (k === 'e') summonFloeRider(elfRider);
       else if (k === 'f') toggleFullscreen();
     });
 
@@ -1177,30 +1341,27 @@
         }
       }
 
-      // 3. Update Occasional Penguin on Ice Floe
-      if (!penguinState.active && elapsed >= penguinState.nextSpawnAt) {
-        summonPenguin();
-      }
-      if (penguinState.active) {
-        penguinState.z += flowSpeed * 0.85 * dt;
-        const bob = Math.sin(elapsed * 2.2) * 0.04;
-        penguinIceFloe.position.set(
-          penguinState.x + Math.sin(elapsed * 0.7) * 0.35,
-          0.04 + bob,
-          penguinState.z
-        );
-        penguinIceFloe.rotation.y = Math.sin(elapsed * 0.45) * 0.4;
-
-        // Happy penguin waddle & flipper flap
-        penguinMesh.rotation.z = Math.sin(elapsed * 5.0) * 0.09;
-        for (const w of penguinMesh.userData.wings) {
-          w.pivot.rotation.z = w.side * (0.25 + Math.sin(elapsed * 7.0) * 0.28);
+      // 3. Update Occasional Ice-Floe Riders (Penguin, Present, Elf)
+      for (const r of floeRiders) {
+        if (!r.active && elapsed >= r.nextSpawnAt) {
+          summonFloeRider(r);
         }
+        if (r.active) {
+          r.z += flowSpeed * r.speedMult * dt;
+          const bob = Math.sin(elapsed * 2.2 + r.x) * 0.04;
+          r.floe.position.set(
+            r.x + Math.sin(elapsed * 0.7 + r.speedMult * 5) * 0.35,
+            0.04 + bob,
+            r.z
+          );
+          r.floe.rotation.y = Math.sin(elapsed * 0.45 + r.x) * 0.4;
+          r.animateFn(r.riderMesh, elapsed);
 
-        if (penguinState.z > RIVER_LENGTH / 2 + 2.5) {
-          penguinState.active = false;
-          penguinIceFloe.visible = false;
-          penguinState.nextSpawnAt = elapsed + 12 + Math.random() * 10;
+          if (r.z > RIVER_LENGTH / 2 + 2.5) {
+            r.active = false;
+            r.floe.visible = false;
+            r.nextSpawnAt = elapsed + 14 + Math.random() * 14;
+          }
         }
       }
 
